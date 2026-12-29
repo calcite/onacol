@@ -74,15 +74,20 @@ class ConfigFileHandler:
     def has_defaults(self) -> bool:
         return self._default_file_path is not None
 
-    def _load_yaml_file(self, yaml_file_path: str,
-                        resolve_env_vars=True) -> dict:
+    def _load_yaml_file(self, yaml_file_path: str, resolve_env_vars=True,
+                        allow_empty=False) -> dict:
         try:
             with open(yaml_file_path) as yaml_file:
                 yaml_string = yaml_file.read()
                 if resolve_env_vars:
                     yaml_string = ConfigSchema.resolve_explicit_env_vars(
                         yaml_string)
-                return YAML_ACCESS.load(yaml_string)
+                config = YAML_ACCESS.load(yaml_string)
+                # An empty stream and an explicit YAML null both load as None.
+                if (allow_empty and config is None and
+                        YAML_ACCESS.compose(yaml_string) is None):
+                    return {}
+                return config
         except YAMLError as ye:
             raise ConfigFileException(f"Cannot parse config file: {str(ye)}")
         # except FileNotFoundError as fnf:
@@ -111,14 +116,16 @@ class ConfigFileHandler:
 
     def load_additional_file(self, file_path):
         """ Load additional config file. If previous config is defined, it will
-            be merged on top of the previous config.
+            be merged on top of the previous config. Empty files contribute
+            no overrides.
 
         :param file_path:  Config file path.
         """
+        config = self._load_yaml_file(file_path, allow_empty=True)
         if self._config:
-            self._config = self._config.cascade(self._load_yaml_file(file_path))
+            self._config = self._config.cascade(config)
         else:
-            self._config = CascaDict(self._load_yaml_file(file_path))
+            self._config = CascaDict(config)
 
     def save_with_schema(self, config: dict, save_file: TextIO) -> None:
         """ Save the configuration to the YAML file, keeping the original

@@ -6,6 +6,7 @@
 import unittest
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ruamel.yaml import YAML
 
@@ -62,6 +63,33 @@ class TestConfigFileHandler(unittest.TestCase):
         fh = ConfigFileHandler(None)
         fh.load_additional_file(DEFAULT_TEST_FILE)
 
+    def test_empty_additional_file(self):
+        with TemporaryDirectory() as directory:
+            overlay = Path(directory) / "overlay.yaml"
+            for content in ("", "  \n# No overrides\n"):
+                with self.subTest(content=content):
+                    overlay.write_text(content)
+                    fh = ConfigFileHandler(None)
+                    fh.load_additional_file(overlay)
+                    self.assertFalse(fh.configuration)
+
+                    fh = ConfigFileHandler(DEFAULT_TEST_FILE, [overlay])
+                    self.assertEqual(fh.configuration, fh.default_config)
+                    fh.load_additional_file(TEST_OVERLAY_1)
+                    self.assertEqual(fh.configuration["general"]["log_level"],
+                                     "DEBUG")
+
+    def test_invalid_additional_file(self):
+        fh = ConfigFileHandler(DEFAULT_TEST_FILE)
+        with self.assertRaises(ConfigFileException):
+            fh.load_additional_file(INVALID_YAML_DEFAULT_TEST_FILE)
+
+        with TemporaryDirectory() as directory:
+            overlay = Path(directory) / "overlay.yaml"
+            overlay.write_text("null")
+            with self.assertRaises(TypeError):
+                fh.load_additional_file(overlay)
+
     def test_invalid_defaults(self):
         with self.assertRaises(ConfigFileException):
             fh = ConfigFileHandler(INVALID_YAML_DEFAULT_TEST_FILE)
@@ -77,7 +105,7 @@ class TestConfigFileHandler(unittest.TestCase):
             fh = ConfigFileHandler(DEFAULT_TEST_FILE, optional_configs)
 
         self.assertEqual(lm.output,
-                         [f"WARNING:onacol:Optional config file at {TESTS_DIR}/test_yamls/nonexistent_overlay.yaml not found."])
+                         [f"WARNING:onacol:Optional config file at {NONEXISTENT_OVERLAY} not found."])
         self.assertEqual(fh.optional_config_files, optional_configs)
 
     def test_save_with_schema(self):

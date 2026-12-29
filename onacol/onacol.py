@@ -5,7 +5,7 @@
 .. moduleauthor:: Josef Nevrly <josef.nevrly@gmail.com>
 """
 import os
-from typing import List, TextIO, Any
+from typing import List, TextIO, Any, Optional
 
 from cerberus import Validator  # type: ignore
 from cascadict import CascaDict  # type: ignore
@@ -23,7 +23,7 @@ class ConfigValidationError(OnacolException):
 class ConfigManager:
 
     def __init__(self, default_config_file_path: str,
-                 optional_files: List[str] = None,
+                 optional_files: Optional[List[str]] = None,
                  env_var_prefix: str = ""):
         """
 
